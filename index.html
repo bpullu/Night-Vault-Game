@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1317">
+<meta name="description" content="İki telefonla oynanan, 5 dakikalık işbirliği oyunu: biri kasayı görür, diğeri şifre kitapçığını okur.">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}</style>
+<title>Night Vault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@600;800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: one phone-width column; the vault is a stack of steel module plates, the guide is a tabbed booklet. Single deliberate dark "vault at night" look. */
+:root{
+  --bg:#0f1317; --plate:#1a2027; --plate2:#232b34; --line:#323c47;
+  --fg:#e7e2d6; --muted:#9aa3ab; --brass:#d2a84e; --brass-d:#8a6a2a;
+  --ok:#4fc27a; --bad:#e2483d; --paper:#efe6d2; --ink:#2b2418;
+  --w-red:#d9443a; --w-blue:#3d7fe0; --w-yellow:#e8c22e; --w-white:#f2f2ee; --w-black:#141414; --w-green:#3bb26a; --w-purple:#9b5de5;
+  --f-disp:"Big Shoulders Stencil Display", Impact, "Arial Narrow", sans-serif;
+  --f-body:"IBM Plex Sans", system-ui, sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 32px;
+  -webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
+button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1,h2,h3{font-family:var(--f-disp);letter-spacing:.04em;text-wrap:balance;margin:0;font-weight:800}
+.eyebrow{font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--plate2);border-radius:10px;padding:12px 16px;font-weight:600}
+.btn.primary{background:var(--brass);color:#1b1408;border-color:var(--brass)}
+.btn:disabled{opacity:.45;cursor:default}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+
+/* lobby */
+.hero{padding:22px 0 4px;display:flex;flex-direction:column;gap:6px}
+.hero h1{font-size:54px;line-height:.95;color:var(--brass)}
+.hero p{margin:0;color:var(--muted);max-width:40ch}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.role{text-align:left;border:1.5px solid var(--line);background:var(--plate);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.role b{font-family:var(--f-disp);font-size:26px;letter-spacing:.04em}
+.role span{font-size:13px;color:var(--muted)}
+.role[aria-pressed="true"]{border-color:var(--brass);background:#261f12}
+.role[aria-pressed="true"] b{color:var(--brass)}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;border:1px solid var(--line);background:var(--plate);border-radius:9px;padding:10px 4px;font-size:14px}
+.seg button[aria-pressed="true"]{border-color:var(--brass);color:var(--brass)}
+.partner{display:flex;align-items:center;gap:10px;background:var(--plate);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.warn{color:var(--bad)}
+.how{background:var(--plate);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--muted)}
+.how ol{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.best{font-size:13px;color:var(--muted)}
+
+/* vault header */
+.vhead{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.serial{background:var(--paper);color:var(--ink);border-radius:6px;padding:4px 8px;font-family:var(--f-mono);font-weight:700;font-size:15px;line-height:1.1}
+.serial small{display:block;font-size:9px;letter-spacing:.12em;font-weight:500}
+.bats{display:flex;gap:4px;align-items:center;justify-content:center}
+.bat{width:13px;height:24px;border:2px solid var(--brass);border-radius:3px;position:relative;background:linear-gradient(to top,var(--brass) 70%,transparent 70%)}
+.bat::before{content:"";position:absolute;top:-5px;left:2px;width:5px;height:3px;background:var(--brass);border-radius:1px}
+.timer{font-family:var(--f-mono);font-weight:700;font-size:30px;color:var(--bad);background:#1d0d0c;border:1px solid #4a1d19;border-radius:8px;padding:2px 10px;text-shadow:0 0 10px rgba(226,72,61,.6)}
+.strikes{display:flex;gap:6px;align-items:center;justify-content:center;font-size:12px;color:var(--muted)}
+.lamp{width:12px;height:12px;border-radius:50%;background:#3a2422;border:1px solid #5a3330}
+.lamp.on{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+.subhead{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+
+/* modules */
+.mod{background:linear-gradient(160deg,var(--plate2),var(--plate));border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;position:relative}
+.mod::before,.mod::after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:#46515d;top:8px}
+.mod::before{left:8px}.mod::after{right:8px}
+.mtitle{display:flex;justify-content:space-between;align-items:center;padding:0 10px}
+.mtitle h3{font-size:22px}
+.mled{width:14px;height:14px;border-radius:50%;background:#26302a;border:1px solid #3c4a40}
+.mod.solved .mled{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.mod.solved{border-color:#2f5a3e}
+.mod.solved .mbody{opacity:.45;pointer-events:none}
+.mod.flash{animation:flash .5s}
+@keyframes flash{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 3px var(--bad),0 0 24px var(--bad)}}
+.mbody{display:flex;flex-direction:column;gap:10px}
+
+.wire{display:block;width:100%;height:34px;border:0;background:transparent;position:relative;padding:0}
+.wire::before{content:"";position:absolute;left:0;right:0;top:12px;height:10px;border-radius:5px;background:var(--c);box-shadow:inset 0 -2px 0 rgba(0,0,0,.3),0 0 0 1px rgba(255,255,255,.12)}
+.wire.cut::before{background:linear-gradient(to right,var(--c) 44%,transparent 44%,transparent 56%,var(--c) 56%)}
+.wire .pin{position:absolute;top:8px;width:12px;height:18px;background:#6b737b;border-radius:3px}
+.wire .pin.l{left:-2px}.wire .pin.r{right:-2px}
+
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.glyphbox{width:64px;height:64px;border-radius:10px;background:var(--paper);color:var(--ink);display:grid;place-items:center;flex:none}
+.glyphbox svg{width:44px;height:44px}
+.bulb{width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:0 0 14px var(--c),inset 0 -4px 6px rgba(0,0,0,.35);flex:none}
+.dial{display:grid;place-items:center;position:relative;width:150px;height:150px;margin:0 auto}
+.dial svg{position:absolute;inset:0}
+.dial .val{position:relative;font-family:var(--f-mono);font-size:40px;font-weight:700;color:var(--brass)}
+.dialbtns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.dialbtns button,.keys button{border:1px solid var(--line);background:#11161b;border-radius:9px;padding:12px 0;font-family:var(--f-mono);font-weight:700;font-size:17px}
+.go{width:100%}
+.stones{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stone{aspect-ratio:1.3;max-width:100%;border:2px solid #4a4436;background:radial-gradient(circle at 35% 30%,#4a4336,#2a2620);border-radius:16px;display:grid;place-items:center;color:var(--paper)}
+.stone svg{width:48%;height:auto;max-height:70%}
+.stone.lit{border-color:var(--ok);color:var(--ok);box-shadow:0 0 14px rgba(79,194,122,.5)}
+.lamps{display:flex;gap:14px;justify-content:center}
+.codeview{font-family:var(--f-mono);font-size:30px;letter-spacing:.35em;text-align:center;background:#0b0f0d;color:var(--ok);border-radius:8px;padding:6px;border:1px solid #23352a}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.switches{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.sw{height:84px;border:1px solid var(--line);background:#11161b;border-radius:10px;position:relative}
+.sw::after{content:"";position:absolute;left:50%;width:22px;height:34px;margin-left:-11px;border-radius:6px;background:linear-gradient(#cfd4d8,#7d858c);top:8px;transition:top .12s}
+.sw.down::after{top:42px}
+.swlab{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;text-align:center;font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+
+/* guide booklet */
+.gstatus{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;flex-direction:column;gap:8px}
+.gbar{display:flex;align-items:center;gap:12px;background:var(--plate);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.gbar .timer{font-size:24px}
+.gbar .meta{flex:1;min-width:0;font-size:13px;color:var(--muted)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.tabs button{flex:none;border:1px solid var(--line);background:var(--plate);border-radius:20px;padding:7px 12px;font-size:13px;white-space:nowrap}
+.tabs button[aria-selected="true"]{background:var(--brass);color:#1b1408;border-color:var(--brass);font-weight:600}
+.tabs button.inplay::after{content:" •";color:var(--bad)}
+.tabs button.done::after{content:" ✓";color:var(--ok)}
+.tabs button[aria-selected="true"].done::after{color:#1b1408}
+.page{background:var(--paper);color:var(--ink);border-radius:6px;padding:18px 16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.page h2{font-size:30px;color:var(--ink)}
+.page p{margin:0}
+.page ol,.page ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
+.page .eyebrow{color:#7a6a4c}
+.page h4{margin:4px 0 0;font-family:var(--f-mono);font-size:13px;letter-spacing:.06em}
+.tbl{overflow-x:auto}
+.page table{color:var(--ink);border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.page th,.page td{border:1px solid #bba985;padding:6px;text-align:center}
+.page th{font-family:var(--f-mono);font-size:12px;background:#e2d6bc}
+.page td.g svg{width:30px;height:30px;display:block;margin:0 auto}
+.page td{font-family:var(--f-mono);font-weight:700;font-size:17px}
+.alpha{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.alpha div{border:1px solid #bba985;border-radius:8px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;font-size:11px;gap:2px}
+.alpha div b{font-family:var(--f-mono);font-size:12px}
+.alpha svg{width:34px;height:34px}
+.chip{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:4px;background:var(--c);border:1px solid rgba(0,0,0,.3)}
+.note{background:#e6d9bd;border-left:3px solid #8a6a2a;padding:8px 10px;font-size:14px}
+
+/* overlay */
+.over{position:fixed;inset:0;z-index:20;background:rgba(8,10,12,.92);display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
+.over .box{max-width:420px;width:100%;text-align:center;display:flex;flex-direction:column;gap:14px}
+.over h2{font-size:56px;line-height:1}
+.over .win{color:var(--ok)}.over .lose{color:var(--bad)}
+.over p{margin:0;color:var(--muted)}
+.count{font-family:var(--f-disp);font-size:140px;color:var(--brass)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="over" id="over" hidden></div>
+
+<script>
+(function(){
+"use strict";
+const app=document.getElementById('app'), over=document.getElementById('over');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- fixed rulebook (identical on every phone) ---------- */
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const SYM=[
+ ['Halka','<circle cx="20" cy="20" r="13"/><circle cx="20" cy="20" r="3.5" fill="currentColor"/>'],
+ ['Üçgen','<path d="M20 6 L34 32 L6 32 Z"/>'],
+ ['Çarpı','<path d="M9 9 L31 31 M31 9 L9 31"/>'],
+ ['Yıldız','<path d="M20 5 L24 16 L35 16 L26 23 L29 34 L20 27 L11 34 L14 23 L5 16 L16 16 Z"/>'],
+ ['Hilal','<path d="M25 6 A14 14 0 1 0 25 34 A11 11 0 1 1 25 6 Z"/>'],
+ ['Dalga','<path d="M5 15 Q10 8 15 15 T25 15 T35 15 M5 26 Q10 19 15 26 T25 26 T35 26"/>'],
+ ['Ok','<path d="M20 34 L20 7 M9 18 L20 7 L31 18"/>'],
+ ['Bölünmüş kare','<rect x="8" y="8" width="24" height="24"/><path d="M8 32 L32 8"/>'],
+ ['Göz','<path d="M4 20 Q20 6 36 20 Q20 34 4 20 Z"/><circle cx="20" cy="20" r="4" fill="currentColor"/>'],
+ ['Çatal','<path d="M20 35 L20 20 M10 6 L10 14 Q10 20 20 20 Q30 20 30 14 L30 6 M20 6 L20 20"/>'],
+ ['Merdiven','<path d="M12 5 L12 35 M28 5 L28 35 M12 12 L28 12 M12 20 L28 20 M12 28 L28 28"/>'],
+ ['Şimşek','<path d="M23 4 L10 22 L19 22 L16 36 L30 16 L21 16 Z"/>']
+];
+const svg=i=>`<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${SYM[i][1]}</svg>`;
+const WIRE=[['Kırmızı','var(--w-red)'],['Mavi','var(--w-blue)'],['Sarı','var(--w-yellow)'],['Beyaz','var(--w-white)'],['Siyah','var(--w-black)'],['Yeşil','var(--w-green)']];
+const DIALLAMP=[['Kırmızı','var(--w-red)'],['Yeşil','var(--w-green)'],['Mavi','var(--w-blue)']];
+const CODELAMP=[['Kırmızı','var(--w-red)'],['Yeşil','var(--w-green)'],['Mavi','var(--w-blue)'],['Sarı','var(--w-yellow)']];
+const LED=[['Yeşil','var(--w-green)'],['Kırmızı','var(--w-red)'],['Mor','var(--w-purple)']];
+const DIALGLYPH=[0,3,4,6,8,11];
+const R=rng(20261129);
+const ALPHA=shuffle([0,1,2,3,4,5,6,7,8,9,10,11],R);
+const DIALT=DIALGLYPH.map(()=>DIALLAMP.map(()=>Math.floor(R()*60)));
+const CODET=[0,1,2].map(()=>CODELAMP.map(()=>Math.floor(R()*10)));
+const SWT=LED.map(()=>[0,1].map(()=>{let p;do{p=[0,1,2,3,4].map(()=>R()<.5)}while(p.every(x=>x)||p.every(x=>!x));return p}));
+const MODS={wires:'Kablolar',dial:'Kadran',stones:'Taşlar',code:'Şifre',switches:'Şalterler'};
+
+/* ---------- small helpers ---------- */
+let actx=null;
+function beep(f,d,type){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.type=type||'square';o.frequency.value=f;g.gain.value=.05;o.connect(g);g.connect(actx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d);o.stop(actx.currentTime+d)}catch(e){}}
+function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const ri=n=>Math.floor(Math.random()*n);
+
+/* ---------- state ---------- */
+const S={screen:'lobby',role:ls.get('gk.role',null),diff:ls.get('gk.diff','normal'),game:null,tab:'start'};
+let room=null, connected=false;
+
+function pub(){
+  if(!room)return;
+  const p={role:S.role||null,screen:S.screen};
+  if(S.role==='kasaci'&&S.game){const g=S.game;p.st={phase:g.phase,left:Math.ceil(g.left),strikes:g.strikes,mods:g.order,solved:g.order.filter(k=>g.m[k].solved)}}
+  else p.st=null;
+  room.presence(p).catch(()=>{});
+}
+function partner(){
+  if(!room)return null;
+  const ps=room.peers().filter(p=>!p.sameTab&&p.kind==='viewer');
+  return ps.find(p=>p.presence&&p.presence.role)||ps[0]||null;
+}
+
+/* ---------- puzzle generation ---------- */
+function newGame(){
+  const L='ABCDEFGHKLMNPRSTUVYZ',lt=()=>L[ri(L.length)];
+  const serial=lt()+lt()+'-'+ri(10)+lt()+ri(10);
+  const ctx={serial,last:+serial[serial.length-1],bat:1+ri(4),vowel:/[AEU]/.test(serial)};
+  let order;
+  if(S.diff==='kolay')order=['wires','dial','code'];
+  else if(S.diff==='zor')order=['wires','dial','stones','code','switches'];
+  else order=['wires',...shuffle(['dial','stones','code','switches'],Math.random).slice(0,3)];
+  const m={};
+  for(const k of order)m[k]=GEN[k](ctx);
+  S.game={ctx,order,m,strikes:0,left:300,phase:'count',t0:0};
+}
+const GEN={
+  wires(c){const n=3+ri(4),w=[...Array(n)].map(()=>ri(6));return{w,cut:[],ans:wireAns(w,c),solved:false}},
+  dial(c){const g=ri(6),l=ri(3);return{g,l,v:ri(60),ans:(DIALT[g][l]+(c.bat>=3?10:0))%60,solved:false}},
+  stones(c){const pick=shuffle([...Array(12).keys()],Math.random).slice(0,4);let ans=pick.slice().sort((a,b)=>ALPHA.indexOf(a)-ALPHA.indexOf(b));if(c.vowel)ans.reverse();return{pick,ans,step:0,solved:false}},
+  code(c){const l=[ri(4),ri(4),ri(4)];let d=l.map((col,i)=>CODET[i][col]);if(new Set(l).size<3)d.reverse();return{l,ans:d.join('')+c.last,inp:'',solved:false}},
+  switches(c){const led=ri(3),t=SWT[led][c.last%2];let s;do{s=[0,1,2,3,4].map(()=>Math.random()<.5)}while(s.every((x,i)=>x===t[i]));return{led,s,ans:t,solved:false}}
+};
+function wireAns(w,c){
+  const n=w.length,cnt=col=>w.filter(x=>x===col).length,last=col=>w.lastIndexOf(col);
+  if(n===3){if(!cnt(5))return 1;if(w[0]===4)return 0;return 2}
+  if(n===4){if(cnt(0)>=2)return last(0);if(c.bat>2)return 2;if(!cnt(3))return 0;return 1}
+  if(n===5){if(w[4]===1&&c.last%2===0)return 3;if(cnt(2)===1)return w.indexOf(2);if(!cnt(4))return 1;return 0}
+  if(c.last%2===1)return 4;if(!cnt(0))return 5;if(cnt(5)>=2)return last(5);return 3;
+}
+
+/* ---------- game flow ---------- */
+let tick=null;
+function startGame(){
+  beep(1,.01);newGame();S.screen='vault';render();pub();
+  let n=3;showCount(n);beep(660,.12);
+  const cd=setInterval(()=>{n--;if(n>0){showCount(n);beep(660,.12)}else{clearInterval(cd);over.hidden=true;beep(990,.25);S.game.phase='play';S.game.t0=performance.now();runTimer();pub()}},800);
+}
+function showCount(n){over.innerHTML=`<div class="box"><div class="eyebrow">Kasa açılıyor</div><div class="count">${n}</div><p>Rehber kitapçığı açsın.</p></div>`;over.hidden=false}
+function runTimer(){
+  clearInterval(tick);let lastSec=-1;
+  tick=setInterval(()=>{
+    const g=S.game;if(!g||g.phase!=='play'){clearInterval(tick);return}
+    g.left=300-(performance.now()-g.t0)/1000;
+    const sec=Math.ceil(g.left);
+    if(sec!==lastSec){lastSec=sec;const el=document.getElementById('tm');if(el)el.textContent=fmt(g.left);if(sec<=30)beep(sec<=10?1200:900,.05);else if(sec%2===0)beep(420,.03,'sine');pub()}
+    if(g.left<=0)endGame(false,'Süre doldu');
+  },100);
+}
+function strike(k){
+  const g=S.game;g.strikes++;beep(140,.35,'sawtooth');buzz([120,60,120]);
+  const el=document.getElementById('m-'+k);if(el){el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
+  renderHead();pub();
+  if(g.strikes>=3)endGame(false,'Alarm çaldı: 3 hata');
+}
+function solve(k){
+  const g=S.game;g.m[k].solved=true;beep(880,.1,'sine');setTimeout(()=>beep(1320,.15,'sine'),110);buzz(40);
+  renderVault();pub();
+  if(g.order.every(x=>g.m[x].solved))endGame(true);
+}
+function endGame(win,why){
+  const g=S.game;if(g.phase!=='play')return;
+  g.phase=win?'won':'lost';clearInterval(tick);pub();
+  let extra='';
+  if(win){
+    const used=300-g.left,key='gk.best.'+S.diff,best=ls.get(key,null);
+    if(best==null||used<best){ls.set(key,used);extra='<p>Yeni rekor!</p>'}
+    beep(523,.15,'sine');setTimeout(()=>beep(659,.15,'sine'),150);setTimeout(()=>beep(784,.3,'sine'),300);
+    extra=`<p>Süre: <span class="mono">${fmt(used)}</span> · Hata: ${g.strikes}</p>`+extra;
+  }else{buzz(500);beep(90,.8,'sawtooth');extra=`<p>${esc(why)}</p>`}
+  showEnd(win,extra);
+}
+function showEnd(win,extra){
+  over.innerHTML=`<div class="box"><div class="eyebrow">${win?'Kasa açıldı':'Yakalandınız'}</div><h2 class="${win?'win':'lose'}">${win?'BAŞARDINIZ':'ALARM!'}</h2>${extra}
+  <button class="btn primary" id="again">Tekrar oyna</button><button class="btn" id="swap">Rolleri değiştir</button><button class="btn" id="home">Ana menü</button></div>`;
+  over.hidden=false;
+  over.querySelector('#again').onclick=()=>{over.hidden=true;if(S.role==='kasaci')startGame();else toLobby()};
+  over.querySelector('#swap').onclick=()=>{over.hidden=true;setRole(S.role==='kasaci'?'rehber':'kasaci');toLobby()};
+  over.querySelector('#home').onclick=()=>{over.hidden=true;toLobby()};
+}
+function toLobby(){clearInterval(tick);S.game=null;S.screen='lobby';render();pub()}
+function setRole(r){S.role=r;ls.set('gk.role',r)}
+
+/* ---------- render: lobby ---------- */
+function render(){
+  if(S.screen==='lobby')renderLobby();
+  else if(S.screen==='vault')renderVaultScreen();
+  else renderGuide();
+  window.scrollTo(0,0);
+}
+function partnerLine(){
+  const p=partner();
+  if(!room)return `<div class="partner"><span class="dot"></span><span>Bağlantı yok. Oyun yine de çalışır, yalnız süre Rehber'in ekranında görünmez.</span></div>`;
+  if(!p)return `<div class="partner"><span class="dot"></span><span>Eşin henüz burada değil. Bu sayfayı kendi telefonunda açsın.</span></div>`;
+  const r=p.presence&&p.presence.role;
+  const name=r==='kasaci'?'Kasacı':r==='rehber'?'Rehber':'rol seçmedi';
+  const clash=r&&r===S.role;
+  return `<div class="partner"><span class="dot on"></span><span>Eşin bağlı: <b>${name}</b>${clash?' <span class="warn">· İkiniz aynı rolü seçtiniz</span>':''}</span></div>`;
+}
+function renderLobby(){
+  const best=ls.get('gk.best.'+S.diff,null);
+  app.innerHTML=`
+  <div class="hero"><div class="eyebrow">2 kişilik · 5 dakika · konuşarak oynanır</div><h1>NIGHT<br>VAULT</h1>
+  <p>Biriniz kasanın başında, diğeriniz şifre kitapçığında. Kasacı ne gördüğünü anlatır, Rehber kuralları okur. Süre bitmeden ve alarm çalmadan kasayı açın.</p></div>
+  <div class="eyebrow">Rolünü seç</div>
+  <div class="roles">
+    <button class="role" data-role="kasaci" aria-pressed="${S.role==='kasaci'}"><b>KASACI</b><span>Kasayı görür ve dokunur. Kitapçığı göremez.</span></button>
+    <button class="role" data-role="rehber" aria-pressed="${S.role==='rehber'}"><b>REHBER</b><span>Kitapçığı okur. Kasayı göremez.</span></button>
+  </div>
+  <div id="pl">${partnerLine()}</div>
+  ${S.role==='kasaci'?`<div class="eyebrow">Zorluk</div>
+  <div class="seg">${[['kolay','Kolay · 3 kilit'],['normal','Normal · 4 kilit'],['zor','Zor · 5 kilit']].map(([k,t])=>`<button data-diff="${k}" aria-pressed="${S.diff===k}">${t}</button>`).join('')}</div>
+  <div class="best">${best!=null?'Bu zorlukta en iyi süreniz: <span class="mono">'+fmt(best)+'</span>':'Bu zorlukta henüz rekor yok.'}</div>
+  <button class="btn primary" id="start">Kasayı aç</button>`:''}
+  ${S.role==='rehber'?`<button class="btn primary" id="open">Kitapçığı aç</button>`:''}
+  <div class="how"><b style="color:var(--fg)">Nasıl oynanır</b><ol>
+   <li>İki telefonda bu sayfayı açın, biriniz Kasacı, diğeriniz Rehber olsun.</li>
+   <li>Kasacı "Kasayı aç"a basınca 5 dakika başlar.</li>
+   <li>Kasacı gördüğünü anlatır: kablo renkleri, semboller, lambalar. Rehber kitapçıktan doğru hamleyi söyler.</li>
+   <li>3 yanlış hamlede alarm çalar. Bütün kilitler yeşil yanınca kazanırsınız.</li>
+   <li>Her turdan sonra rolleri değiştirin.</li></ol></div>`;
+  app.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{setRole(b.dataset.role);renderLobby();pub()});
+  app.querySelectorAll('[data-diff]').forEach(b=>b.onclick=()=>{S.diff=b.dataset.diff;ls.set('gk.diff',S.diff);renderLobby()});
+  const st=app.querySelector('#start');if(st)st.onclick=startGame;
+  const op=app.querySelector('#open');if(op)op.onclick=()=>{beep(1,.01);S.screen='guide';render();pub()};
+}
+
+/* ---------- render: vault ---------- */
+function renderVaultScreen(){
+  const g=S.game;
+  app.innerHTML=`<div class="vhead" id="vh"></div>
+  <div class="subhead"><span>Kilit: <b id="sc"></b></span><button class="btn" id="quit" style="padding:6px 12px;font-size:13px">Vazgeç</button></div>
+  <div id="mods" style="display:flex;flex-direction:column;gap:14px"></div>`;
+  app.querySelector('#quit').onclick=()=>{if(g.phase==='play'){g.phase='lost';clearInterval(tick)}toLobby()};
+  renderHead();renderVault();
+}
+function renderHead(){
+  const g=S.game,el=document.getElementById('vh');if(!el)return;
+  el.innerHTML=`<div class="serial"><small>SERİ NO</small>${esc(g.ctx.serial)}</div>
+  <div style="display:flex;flex-direction:column;gap:4px;align-items:center"><div class="bats" aria-label="${g.ctx.bat} pil">${'<span class="bat"></span>'.repeat(g.ctx.bat)}</div>
+  <div class="strikes">HATA ${[0,1,2].map(i=>`<span class="lamp${i<g.strikes?' on':''}"></span>`).join('')}</div></div>
+  <div class="timer" id="tm">${fmt(g.left)}</div>`;
+}
+function renderVault(){
+  const g=S.game,box=document.getElementById('mods');if(!box)return;
+  document.getElementById('sc').textContent=g.order.filter(k=>g.m[k].solved).length+' / '+g.order.length;
+  box.innerHTML=g.order.map(k=>`<section class="mod${g.m[k].solved?' solved':''}" id="m-${k}"><div class="mtitle"><h3>${MODS[k]}</h3><span class="mled"></span></div><div class="mbody">${VIEW[k](g.m[k])}</div></section>`).join('');
+  for(const k of g.order)BIND[k](g.m[k],document.getElementById('m-'+k));
+}
+const live=()=>S.game&&S.game.phase==='play';
+const VIEW={
+  wires:m=>m.w.map((c,i)=>`<button class="wire${m.cut.includes(i)?' cut':''}" data-i="${i}" style="--c:${WIRE[c][1]}" aria-label="${WIRE[c][0]} kablo"><span class="pin l"></span><span class="pin r"></span></button>`).join('')+`<div class="eyebrow">Kesmek için kabloya dokun</div>`,
+  dial:m=>{const a=m.v/60*2*Math.PI;const x=75+58*Math.sin(a),y=75-58*Math.cos(a);
+    return `<div class="row" style="justify-content:space-between"><div class="glyphbox">${svg(DIALGLYPH[m.g])}</div><div class="dial"><svg viewBox="0 0 150 150">
+    <circle cx="75" cy="75" r="68" fill="#11161b" stroke="#46515d" stroke-width="2"/>${[...Array(12)].map((_,i)=>{const b=i/12*2*Math.PI;return `<line x1="${75+60*Math.sin(b)}" y1="${75-60*Math.cos(b)}" x2="${75+67*Math.sin(b)}" y2="${75-67*Math.cos(b)}" stroke="#6b737b" stroke-width="2"/>`}).join('')}
+    <circle cx="${x}" cy="${y}" r="6" fill="#d2a84e"/></svg><span class="val">${String(m.v).padStart(2,'0')}</span></div><div class="bulb" style="--c:${DIALLAMP[m.l][1]}" aria-label="${DIALLAMP[m.l][0]} lamba"></div></div>
+    <div class="dialbtns"><button data-d="-5">−5</button><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="5">+5</button></div>
+    <button class="btn primary go" data-lock>Kilitle</button>`},
+  stones:m=>`<div class="stones">${m.pick.map((s,i)=>`<button class="stone${m.ans.indexOf(s)<m.step?' lit':''}" data-s="${s}" aria-label="taş ${i+1}">${svg(s)}</button>`).join('')}</div><div class="eyebrow">Doğru sırayla bas · ${m.step}/4</div>`,
+  code:m=>`<div class="lamps">${m.l.map(c=>`<span class="bulb" style="--c:${CODELAMP[c][1]}" aria-label="${CODELAMP[c][0]}"></span>`).join('')}</div>
+    <div class="codeview mono">${(m.inp+'____').slice(0,4)}</div>
+    <div class="keys">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button data-k="del">Sil</button><button data-k="0">0</button><button data-k="ok" style="color:var(--ok)">Gir</button></div>`,
+  switches:m=>`<div class="row" style="justify-content:center;gap:8px"><span class="bulb" style="--c:${LED[m.led][1]}" aria-label="${LED[m.led][0]} ışık"></span></div>
+    <div class="switches">${m.s.map((u,i)=>`<button class="sw${u?'':' down'}" data-w="${i}" aria-label="şalter ${i+1} ${u?'yukarı':'aşağı'}"></button>`).join('')}</div>
+    <div class="swlab"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+    <button class="btn primary go" data-ok>Onayla</button>`
+};
+const BIND={
+  wires(m,el){el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{if(!live()||m.solved)return;const i=+b.dataset.i;if(m.cut.includes(i))return;m.cut.push(i);beep(300,.05,'triangle');if(i===m.ans)solve('wires');else{rerender('wires');strike('wires')}})},
+  dial(m,el){el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(!live())return;m.v=(m.v+ +b.dataset.d+60)%60;beep(1800,.015);rerender('dial')});
+    el.querySelector('[data-lock]').onclick=()=>{if(!live())return;if(m.v===m.ans)solve('dial');else strike('dial')}},
+  stones(m,el){el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{if(!live()||m.solved)return;const s=+b.dataset.s;if(m.ans.indexOf(s)<m.step)return;
+    if(m.ans[m.step]===s){m.step++;beep(700+m.step*120,.06,'sine');if(m.step===4)solve('stones');else rerender('stones')}else{m.step=0;rerender('stones');strike('stones')}})},
+  code(m,el){el.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{if(!live())return;const k=b.dataset.k;
+    if(k==='del')m.inp=m.inp.slice(0,-1);else if(k==='ok'){if(m.inp===m.ans){solve('code');return}m.inp='';rerender('code');strike('code');return}else if(m.inp.length<4)m.inp+=k;
+    beep(1000,.03);rerender('code')})},
+  switches(m,el){el.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{if(!live())return;const i=+b.dataset.w;m.s[i]=!m.s[i];beep(500,.03,'triangle');rerender('switches')});
+    el.querySelector('[data-ok]').onclick=()=>{if(!live())return;if(m.s.every((x,i)=>x===m.ans[i]))solve('switches');else strike('switches')}}
+};
+function rerender(k){const el=document.getElementById('m-'+k);if(!el)return;el.querySelector('.mbody').innerHTML=VIEW[k](S.game.m[k]);BIND[k](S.game.m[k],el)}
+
+/* ---------- render: guide booklet ---------- */
+const PAGES={
+ start:['Başlarken',()=>`<div class="eyebrow">Rehber kitapçığı · 1. sayfa</div><h2>Önce bunları sor</h2>
+  <p>Kuralların çoğu kasanın üst kısmındaki iki bilgiye bağlı. Kasacıya ilk iş bunları sor ve not al:</p>
+  <ul><li><b>Seri numarası</b>: ör. KT-4B7. Son karakter her zaman bir rakamdır.</li><li><b>Pil sayısı</b>: 1 ile 4 arası.</li></ul>
+  <div class="note">Sen kasayı göremezsin, Kasacı da bu kitapçığı göremez. Sorular sor, emin olmadan hamle yaptırma. 3 hatada alarm çalar.</div>
+  <p>Üstteki sekmelerde kırmızı nokta (•) olan kilitler bu turda kasada var. Çözülenler ✓ ile işaretlenir.</p>`],
+ wires:['Kablolar',()=>`<div class="eyebrow">Kilit · Kablolar</div><h2>Kablolar</h2>
+  <p>Kasada 3 ile 6 arası kablo vardır. <b>Yalnızca bir kablo</b> kesilmeli. Kablolar yukarıdan aşağıya 1, 2, 3… diye sayılır. Kablo sayısına bak, kuralları sırayla oku, <b>ilk uyan kuralı</b> uygula.</p>
+  <p>Renkler: ${WIRE.map(w=>`<span class="chip" style="--c:${w[1]}"></span>${w[0]}`).join(' · ')}</p>
+  <h4>3 KABLO</h4><ol><li>Hiç yeşil kablo yoksa: <b>ortadaki</b> kabloyu kes.</li><li>İlk kablo siyahsa: <b>ilk</b> kabloyu kes.</li><li>Aksi halde: <b>son</b> kabloyu kes.</li></ol>
+  <h4>4 KABLO</h4><ol><li>İki veya daha fazla kırmızı varsa: <b>son kırmızı</b> kabloyu kes.</li><li>Pil sayısı 2'den fazlaysa: <b>3.</b> kabloyu kes.</li><li>Hiç beyaz kablo yoksa: <b>ilk</b> kabloyu kes.</li><li>Aksi halde: <b>2.</b> kabloyu kes.</li></ol>
+  <h4>5 KABLO</h4><ol><li>Son kablo maviyse ve seri no'nun son rakamı çiftse: <b>4.</b> kabloyu kes.</li><li>Tam olarak bir sarı kablo varsa: <b>sarı</b> kabloyu kes.</li><li>Hiç siyah kablo yoksa: <b>2.</b> kabloyu kes.</li><li>Aksi halde: <b>ilk</b> kabloyu kes.</li></ol>
+  <h4>6 KABLO</h4><ol><li>Seri no'nun son rakamı tekse: <b>5.</b> kabloyu kes.</li><li>Hiç kırmızı kablo yoksa: <b>son</b> kabloyu kes.</li><li>İki veya daha fazla yeşil varsa: <b>son yeşil</b> kabloyu kes.</li><li>Aksi halde: <b>4.</b> kabloyu kes.</li></ol>`],
+ dial:['Kadran',()=>`<div class="eyebrow">Kilit · Kadran</div><h2>Kadran</h2>
+  <p>Kasacı solda bir sembol, sağda renkli bir lamba görür. Tabloda sembolün satırı ile lambanın sütununu bul.</p>
+  <div class="tbl"><table><tr><th>Sembol</th>${DIALLAMP.map(l=>`<th><span class="chip" style="--c:${l[1]}"></span>${l[0]}</th>`).join('')}</tr>
+  ${DIALGLYPH.map((g,i)=>`<tr><td class="g">${svg(g)}</td>${DIALT[i].map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table></div>
+  <div class="note">Pil sayısı <b>3 veya daha fazlaysa</b> sayıya 10 ekle. Sonuç 59'u geçerse 60 çıkar.</div>
+  <p>Kasacı kadranı bu sayıya getirip <b>Kilitle</b>'ye bassın.</p>`],
+ stones:['Taşlar',()=>`<div class="eyebrow">Kilit · Taşlar</div><h2>Taşlar</h2>
+  <p>Kasada üzerinde sembol olan 4 taş vardır. Taşlara aşağıdaki <b>Kasa Alfabesi</b>'ndeki sıraya göre basılmalı: listede önce gelen önce.</p>
+  <div class="alpha">${ALPHA.map((s,i)=>`<div><b>${i+1}</b>${svg(s)}<span>${SYM[s][0]}</span></div>`).join('')}</div>
+  <div class="note">Seri numarasında <b>A, E veya U</b> harfi varsa sırayı tersine çevir: listede en sonda olan önce.</div>
+  <p>Yanlış taşa basılırsa sıra baştan başlar.</p>`],
+ code:['Şifre',()=>`<div class="eyebrow">Kilit · Şifre</div><h2>Şifre</h2>
+  <p>Kasacı soldan sağa 3 renkli lamba görür. Şifre 4 hanelidir.</p>
+  <div class="tbl"><table><tr><th>Lamba</th>${CODELAMP.map(l=>`<th><span class="chip" style="--c:${l[1]}"></span>${l[0]}</th>`).join('')}</tr>
+  ${CODET.map((r,i)=>`<tr><th>${i+1}. lamba</th>${r.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table></div>
+  <ol><li>Her lamba için tablodan rakamı bul. 3 rakamı sırayla yaz.</li><li>İki veya üç lamba <b>aynı renkteyse</b> bu 3 rakamı tersten yaz.</li><li>4. hane: seri numarasının <b>son rakamı</b>.</li></ol>
+  <p>Kasacı şifreyi girip <b>Gir</b>'e bassın.</p>`],
+ switches:['Şalterler',()=>`<div class="eyebrow">Kilit · Şalterler</div><h2>Şalterler</h2>
+  <p>Kasada 5 şalter ve üstünde bir ışık vardır. Işığın rengine ve seri no'nun son rakamına göre deseni bul. Şalterler soldan sağa 1–5'tir. ▲ yukarı, ▼ aşağı demek.</p>
+  <div class="tbl"><table><tr><th>Işık</th><th>Son rakam çift</th><th>Son rakam tek</th></tr>
+  ${LED.map((l,i)=>`<tr><th><span class="chip" style="--c:${l[1]}"></span>${l[0]}</th>${SWT[i].map(p=>`<td style="letter-spacing:.15em">${p.map(u=>u?'▲':'▼').join('')}</td>`).join('')}</tr>`).join('')}</table></div>
+  <p>Kasacı şalterleri bu desene getirip <b>Onayla</b>'ya bassın.</p>`]
+};
+function renderGuide(){
+  app.innerHTML=`<div class="gstatus"><div class="gbar" id="gb"></div><div class="tabs" role="tablist" id="tabs"></div></div><article class="page" id="pg"></article>
+  <button class="btn" id="back">Ana menü</button>`;
+  app.querySelector('#back').onclick=toLobby;
+  renderTabs();renderPage();updateGuideBar();
+}
+function partnerSt(){const p=partner();return p&&p.presence&&p.presence.role==='kasaci'?{st:p.presence.st,at:p.updatedAt}:null}
+function renderTabs(){
+  const el=document.getElementById('tabs');if(!el)return;
+  const ps=partnerSt(),st=ps&&ps.st,inplay=st&&st.mods||[],done=st&&st.solved||[];
+  el.innerHTML=Object.keys(PAGES).map(k=>`<button role="tab" data-t="${k}" aria-selected="${S.tab===k}" class="${done.includes(k)?'done':inplay.includes(k)?'inplay':''}">${PAGES[k][0]}</button>`).join('');
+  el.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;renderTabs();renderPage()});
+}
+function renderPage(){const el=document.getElementById('pg');if(el){el.innerHTML=PAGES[S.tab][1]();}}
+let lastGuideKey='',lastPhase=null;
+function updateGuideBar(){
+  const el=document.getElementById('gb');if(!el)return;
+  const ps=partnerSt(),st=ps&&ps.st;
+  if(!st){el.innerHTML=`<span class="dot${partner()?' on':''}"></span><div class="meta">${partner()?'Eşin bağlı. Kasacı "Kasayı aç"a basınca süre burada başlar.':'Kasacı bağlanınca süre ve hatalar burada görünür.'}</div>`;lastPhase=null;lastGuideKey='';return}
+  let left=st.left;if(st.phase==='play')left=st.left-(Date.now()-ps.at)/1000;
+  el.innerHTML=`<div class="timer mono">${st.phase==='count'?'5:00':fmt(left)}</div><div class="meta">Hata ${[0,1,2].map(i=>`<span class="lamp${i<st.strikes?' on':''}" style="display:inline-block;vertical-align:-1px"></span>`).join(' ')}<br>Çözülen ${st.solved.length} / ${st.mods.length}</div>`;
+  const key=st.mods.join()+'|'+st.solved.join();
+  if(key!==lastGuideKey){lastGuideKey=key;renderTabs()}
+  if(st.phase!==lastPhase){
+    if(lastPhase==='play'&&(st.phase==='won'||st.phase==='lost')){showEnd(st.phase==='won',st.phase==='won'?'<p>Kasacı son kilidi de açtı.</p>':'<p>Kasada alarm çaldı.</p>')}
+    if(st.phase==='count'){S.tab=st.mods.includes(S.tab)?S.tab:'start';renderTabs();renderPage();beep(660,.1)}
+    lastPhase=st.phase;
+  }
+}
+setInterval(()=>{if(S.screen==='guide')updateGuideBar()},250);
+
+/* ---------- room ---------- */
+render();
+(async()=>{
+  try{room=window.claude&&window.claude.use?await window.claude.use('room'):null}catch(e){room=null}
+  if(!room){if(S.screen==='lobby')renderLobby();return}
+  room.onPeers(()=>{if(S.screen==='lobby'){const pl=document.getElementById('pl');if(pl)pl.innerHTML=partnerLine()}},()=>{room=null;if(S.screen==='lobby')renderLobby()});
+  room.onConnection(c=>{if(c&&!connected)pub();connected=c});
+  pub();if(S.screen==='lobby')renderLobby();
+})();
+})();
+</script>
+</body>
+</html>
