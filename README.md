@@ -2,7 +2,7 @@
 
 İki telefonla, konuşarak oynanan 5 dakikalık bir işbirliği oyunu. Biriniz kasanın başında, diğeriniz şifre kitapçığında. Süre bitmeden ve alarm çalmadan kasayı birlikte açmaya çalışıyorsunuz.
 
-**Oyna:** https://bpullu.github.io/night-vault-game/
+**Oyna:** https://bpullu.github.io/Night-Vault-Game/
 
 ## Roller
 
