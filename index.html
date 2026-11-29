@@ -56,6 +56,9 @@ h1,h2,h3{font-family:var(--f-disp);letter-spacing:.04em;text-wrap:balance;margin
 .how{background:var(--plate);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--muted)}
 .how ol{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 .best{font-size:13px;color:var(--muted)}
+.roomrow{display:flex;gap:8px}
+.roomrow input{flex:1;min-width:0;font-size:22px;letter-spacing:.3em;text-align:center;background:var(--plate);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px}
+.roomrow input:focus{outline:2px solid var(--brass);outline-offset:1px}
 
 /* vault header */
 .vhead{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
@@ -157,6 +160,9 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 <body>
 <div class="wrap" id="app"></div>
 <div class="over" id="over" hidden></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
 <script>
 (function(){
@@ -204,7 +210,8 @@ const ri=n=>Math.floor(Math.random()*n);
 
 /* ---------- state ---------- */
 const S={screen:'lobby',role:ls.get('gk.role',null),diff:ls.get('gk.diff','normal'),game:null,tab:'start'};
-let room=null, connected=false;
+let room=null, connected=false, mode='none', roomMsg='';
+S.code=ls.get('gk.code','');
 
 function pub(){
   if(!room)return;
@@ -308,12 +315,16 @@ function render(){
 }
 function partnerLine(){
   const p=partner();
-  if(!room)return `<div class="partner"><span class="dot"></span><span>Bağlantı yok. Oyun yine de çalışır, yalnız süre Rehber'in ekranında görünmez.</span></div>`;
-  if(!p)return `<div class="partner"><span class="dot"></span><span>Eşin henüz burada değil. Bu sayfayı kendi telefonunda açsın.</span></div>`;
+  if(!room){
+    const msg=mode==='fb'?(roomMsg||'Bir oda oluşturun ya da eşinizin oda koduna katılın.'):'Bağlantı yok. Oyun yine de çalışır, yalnız süre Rehber\'in ekranında görünmez.';
+    return `<div class="partner"><span class="dot"></span><span>${esc(msg)}</span></div>`;
+  }
+  const where=mode==='fb'?`Oda <b class="mono">${esc(S.code)}</b> · `:'';
+  if(!p)return `<div class="partner"><span class="dot"></span><span>${where}Eşin henüz burada değil.${mode==='fb'?' Bu kodu girerek katılsın.':' Bu sayfayı kendi telefonunda açsın.'}</span></div>`;
   const r=p.presence&&p.presence.role;
   const name=r==='kasaci'?'Kasacı':r==='rehber'?'Rehber':'rol seçmedi';
   const clash=r&&r===S.role;
-  return `<div class="partner"><span class="dot on"></span><span>Eşin bağlı: <b>${name}</b>${clash?' <span class="warn">· İkiniz aynı rolü seçtiniz</span>':''}</span></div>`;
+  return `<div class="partner"><span class="dot on"></span><span>${where}Eşin bağlı: <b>${name}</b>${clash?' <span class="warn">· İkiniz aynı rolü seçtiniz</span>':''}</span></div>`;
 }
 function renderLobby(){
   const best=ls.get('gk.best.'+S.diff,null);
@@ -325,6 +336,9 @@ function renderLobby(){
     <button class="role" data-role="kasaci" aria-pressed="${S.role==='kasaci'}"><b>KASACI</b><span>Kasayı görür ve dokunur. Kitapçığı göremez.</span></button>
     <button class="role" data-role="rehber" aria-pressed="${S.role==='rehber'}"><b>REHBER</b><span>Kitapçığı okur. Kasayı göremez.</span></button>
   </div>
+  ${mode==='fb'?`<div class="eyebrow">Oda</div>
+  <div class="roomrow"><input id="code" class="mono" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="Kod" aria-label="Oda kodu" value="${esc(S.code)}"><button class="btn" id="join">Katıl</button><button class="btn" id="newc">Yeni oda</button></div>
+  <div class="best">Biriniz "Yeni oda"ya bassın, çıkan 4 haneli kodu diğeri girip "Katıl"a bassın.</div>`:''}
   <div id="pl">${partnerLine()}</div>
   ${S.role==='kasaci'?`<div class="eyebrow">Zorluk</div>
   <div class="seg">${[['kolay','Kolay · 3 kilit'],['normal','Normal · 4 kilit'],['zor','Zor · 5 kilit']].map(([k,t])=>`<button data-diff="${k}" aria-pressed="${S.diff===k}">${t}</button>`).join('')}</div>
@@ -332,7 +346,7 @@ function renderLobby(){
   <button class="btn primary" id="start">Kasayı aç</button>`:''}
   ${S.role==='rehber'?`<button class="btn primary" id="open">Kitapçığı aç</button>`:''}
   <div class="how"><b style="color:var(--fg)">Nasıl oynanır</b><ol>
-   <li>İki telefonda bu sayfayı açın, biriniz Kasacı, diğeriniz Rehber olsun.</li>
+   <li>İki telefonda bu sayfayı açın${mode==='fb'?' ve aynı oda koduna katılın':''}. Biriniz Kasacı, diğeriniz Rehber olsun.</li>
    <li>Kasacı "Kasayı aç"a basınca 5 dakika başlar.</li>
    <li>Kasacı gördüğünü anlatır: kablo renkleri, semboller, lambalar. Rehber kitapçıktan doğru hamleyi söyler.</li>
    <li>3 yanlış hamlede alarm çalar. Bütün kilitler yeşil yanınca kazanırsınız.</li>
@@ -340,6 +354,10 @@ function renderLobby(){
   app.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{setRole(b.dataset.role);renderLobby();pub()});
   app.querySelectorAll('[data-diff]').forEach(b=>b.onclick=()=>{S.diff=b.dataset.diff;ls.set('gk.diff',S.diff);renderLobby()});
   const st=app.querySelector('#start');if(st)st.onclick=startGame;
+  const jb=app.querySelector('#join');if(jb){const ci=app.querySelector('#code');
+    jb.onclick=()=>{const c=ci.value.replace(/\D/g,'');if(c.length!==4){roomMsg='Oda kodu 4 haneli olmalı.';refreshPL();return}joinCode(c)};
+    ci.onkeydown=e=>{if(e.key==='Enter')jb.click()};
+    app.querySelector('#newc').onclick=()=>joinCode(String(1000+ri(9000)))}
   const op=app.querySelector('#open');if(op)op.onclick=()=>{beep(1,.01);S.screen='guide';render();pub()};
 }
 
@@ -452,6 +470,7 @@ let lastGuideKey='',lastPhase=null;
 function updateGuideBar(){
   const el=document.getElementById('gb');if(!el)return;
   const ps=partnerSt(),st=ps&&ps.st;
+  if(st){st.mods=st.mods||[];st.solved=st.solved||[];st.strikes=st.strikes||0}
   if(!st){el.innerHTML=`<span class="dot${partner()?' on':''}"></span><div class="meta">${partner()?'Eşin bağlı. Kasacı "Kasayı aç"a basınca süre burada başlar.':'Kasacı bağlanınca süre ve hatalar burada görünür.'}</div>`;lastPhase=null;lastGuideKey='';return}
   let left=st.left;if(st.phase==='play')left=st.left-(Date.now()-ps.at)/1000;
   el.innerHTML=`<div class="timer mono">${st.phase==='count'?'5:00':fmt(left)}</div><div class="meta">Hata ${[0,1,2].map(i=>`<span class="lamp${i<st.strikes?' on':''}" style="display:inline-block;vertical-align:-1px"></span>`).join(' ')}<br>Çözülen ${st.solved.length} / ${st.mods.length}</div>`;
@@ -465,14 +484,71 @@ function updateGuideBar(){
 }
 setInterval(()=>{if(S.screen==='guide')updateGuideBar()},250);
 
-/* ---------- room ---------- */
+/* ---------- room: Claude live room, or Firebase room code ---------- */
+const FB_CFG={
+  apiKey:"AIzaSyD0gCKYjxvG_VWBsFXWVt7_AgBMzRSLnG0",
+  authDomain:"night-vault-a5c33.firebaseapp.com",
+  databaseURL:"https://night-vault-a5c33-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"night-vault-a5c33",
+  storageBucket:"night-vault-a5c33.firebasestorage.app",
+  messagingSenderId:"635115874230",
+  appId:"1:635115874230:web:c4857469ab93c31e904317"
+};
+// Mimics the subset of the Claude room API this game uses, over Firebase Realtime Database.
+async function firebaseRoom(code){
+  const fb=window.firebase;
+  if(!fb.apps.length)fb.initializeApp(FB_CFG);
+  if(!fb.auth().currentUser)await fb.auth().signInAnonymously();
+  const db=fb.database(),uid=fb.auth().currentUser.uid;
+  const me=uid+'-'+Math.random().toString(36).slice(2,8);
+  const ref=db.ref('rooms/'+code+'/peers'),myRef=ref.child(me),conn=db.ref('.info/connected');
+  let mine={},peers=[],cache={},pcbs=[],ccbs=[];
+  const write=()=>myRef.set({p:mine,t:fb.database.ServerValue.TIMESTAMP});
+  ref.on('value',snap=>{
+    const v=snap.val()||{},now=Date.now(),next={};
+    peers=Object.keys(v).map(id=>{
+      const pres=(v[id]&&v[id].p)||{},json=JSON.stringify(pres),old=cache[id];
+      const updatedAt=old&&old.json===json?old.updatedAt:now;next[id]={json,updatedAt};
+      return {peer:id,sameTab:id===me,isMe:id===me,kind:'viewer',guest:false,by:null,presence:pres,updatedAt};
+    });
+    cache=next;pcbs.forEach(f=>f({peers}));
+  });
+  conn.on('value',s=>{const c=!!s.val();if(c){myRef.onDisconnect().remove();write().catch(()=>{})}ccbs.forEach(f=>f(c))});
+  return {
+    presence(patch){for(const k in patch){if(patch[k]===null)delete mine[k];else mine[k]=patch[k]}return write()},
+    peers:()=>peers,
+    onPeers(f){pcbs.push(f);return()=>{pcbs=pcbs.filter(x=>x!==f)}},
+    onConnection(f){ccbs.push(f);return()=>{ccbs=ccbs.filter(x=>x!==f)}},
+    leave(){ref.off();conn.off();myRef.onDisconnect().cancel();return myRef.remove().catch(()=>{})}
+  };
+}
+function refreshPL(){if(S.screen==='lobby'){const pl=document.getElementById('pl');if(pl)pl.innerHTML=partnerLine()}}
+function attachRoom(r){
+  room=r;
+  room.onPeers(refreshPL,()=>{room=null;if(S.screen==='lobby')renderLobby()});
+  room.onConnection(c=>{if(c&&!connected)pub();connected=c});
+  pub();
+}
+let joining=0;
+async function joinCode(code){
+  const my=++joining;
+  if(room&&room.leave){try{await room.leave()}catch(e){}}
+  room=null;S.code=code;ls.set('gk.code',code);roomMsg='Odaya bağlanılıyor…';
+  if(S.screen==='lobby')renderLobby();
+  try{
+    const r=await firebaseRoom(code);
+    if(my!==joining){r.leave();return}
+    roomMsg='';attachRoom(r);
+  }catch(e){roomMsg='Odaya bağlanılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.'}
+  if(S.screen==='lobby')renderLobby();
+}
 render();
 (async()=>{
-  try{room=window.claude&&window.claude.use?await window.claude.use('room'):null}catch(e){room=null}
-  if(!room){if(S.screen==='lobby')renderLobby();return}
-  room.onPeers(()=>{if(S.screen==='lobby'){const pl=document.getElementById('pl');if(pl)pl.innerHTML=partnerLine()}},()=>{room=null;if(S.screen==='lobby')renderLobby()});
-  room.onConnection(c=>{if(c&&!connected)pub();connected=c});
-  pub();if(S.screen==='lobby')renderLobby();
+  let r=null;
+  try{r=window.claude&&window.claude.use?await window.claude.use('room'):null}catch(e){r=null}
+  if(r){mode='claude';attachRoom(r)}
+  else if(window.firebase){mode='fb';if(/^\d{4}$/.test(S.code))joinCode(S.code)}
+  if(S.screen==='lobby')renderLobby();
 })();
 })();
 </script>
