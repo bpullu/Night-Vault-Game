@@ -11,7 +11,8 @@
 
 ## Nasıl oynanır
 
-1. İki telefonda oyunu açın. Biriniz **Kasacı**, diğeriniz **Rehber** seçsin.
+1. İki telefonda oyunu açın. Biriniz **Yeni oda**'ya bassın, diğeri çıkan 4 haneli kodu girip **Katıl**'a bassın.
+   Biriniz **Kasacı**, diğeriniz **Rehber** seçsin.
 2. Kasacı zorluğu seçip **Kasayı aç**'a bassın. 5 dakika başlar.
 3. Rehber önce kasanın **seri numarasını** ve **pil sayısını** sorsun. Kuralların çoğu bunlara bağlı.
 4. Kasacı gördüğünü anlatır, Rehber kitapçıktan doğru hamleyi bulur.
@@ -30,8 +31,17 @@
 
 Zorluk seviyeleri: **Kolay** 3 kilit, **Normal** 4 kilit, **Zor** 5 kilit. Kasa her turda rastgele kurulur, kitapçıktaki kurallar ise hep aynıdır. Her zorluk için en iyi süre o telefonda saklanır.
 
+## Canlı bağlantı
+
+İki telefon, oda kodu üzerinden Firebase Realtime Database ile birbirine bağlanır:
+
+- Rehber ekranında kalan süre, hata lambaları ve çözülen kilitler canlı görünür.
+- Kasa açılınca ya da alarm çalınca sonuç ekranı ikinizde birden çıkar.
+- Giriş anonimdir, kimseden hesap istenmez. Oda kodu telefonda hatırlanır.
+
 ## Teknik notlar
 
-- Tek bir `index.html` dosyası. Kurulum ve derleme gerekmez, dosyayı tarayıcıda açmanız yeterli.
-- GitHub Pages sürümünde iki telefon birbirine bağlı değildir. Oyun tamamen oynanır, ama Rehber ekranında kalan süre, hatalar ve sonuç görünmez.
-- Telefonların canlı bağlı olduğu sürüm Claude üzerinde yayınlanan sayfadır. O sürümde Rehber süreyi, hataları ve çözülen kilitleri canlı görür.
+- Tek bir `index.html` dosyası. Kurulum ve derleme gerekmez.
+- Firebase yapılandırması `index.html` içindeki `FB_CFG` nesnesinde durur. Bu bilgiler gizli değildir, veritabanını `database.rules.json` dosyasındaki kurallar korur.
+- Kurallar: Yalnızca anonim girişle açılmış oturumlar, yalnızca `rooms/<4 haneli kod>` altını okuyup yazabilir. Kuralları değiştirirseniz Firebase konsolunda **Realtime Database → Rules** sekmesine yapıştırıp **Publish**'e basın.
+- Oyun Claude üzerinde yayınlandığında Firebase yerine Claude'un canlı oda bağlantısını kullanır. O sürümde oda kodu gerekmez.
